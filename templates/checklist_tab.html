@@ -1766,7 +1766,7 @@ function handleRadioClick(radio) {
 }
 
 function abrirVencimientoItem(field) {
-    const row = document.querySelector(`.item-row-tr[data-field="${field}"]`);
+    const row = document.getElementById('vencimiento_' + field)?.closest('.item-row-tr') || document.querySelector(`.item-row-tr[data-field="${field}"]`);
     if (!row) return;
     const nombre = row.getAttribute('data-nombre');
     const cantReq = parseInt(row.getAttribute('data-cantidad'), 10) || 1;

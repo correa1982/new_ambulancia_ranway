@@ -447,6 +447,14 @@
         flex-wrap: wrap !important;
         width: 100% !important;
     }
+    .venc-badge-trigger {
+        padding: 5px 10px !important;
+        font-size: 11px !important;
+        min-height: 26px !important;
+        border-radius: 6px !important;
+        touch-action: manipulation !important;
+        -webkit-tap-highlight-color: rgba(3, 105, 161, 0.2) !important;
+    }
     .radio-trio { display: flex; flex-direction: row; justify-content: space-between; width: 100%; gap: 6px; }
     .radio-trio > div { flex: 1; text-align: center; }
     .radio-trio label { display: block; width: 100%; padding: 10px 0; font-size: 13px; border-radius: 6px; text-align: center; box-sizing: border-box; min-height: 40px; line-height: 20px; }
@@ -778,7 +786,7 @@
                                 <span class="item-cant-req">(Cant req: {{ item.cantidad }})</span>
                             {% endif %}
                             {% if aplica_venc %}
-                                <span class="venc-badge-trigger" onclick="abrirVencimientoItem('{{ field }}')" title="Clic para gestionar fecha de vencimiento" style="font-size: 10px; background: #e0f2fe; color: #0369a1; padding: 2px 6px; border-radius: 4px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 3px; border: 1px solid #bae6fd;">📅 Vencimiento</span>
+                                <span class="venc-badge-trigger" role="button" tabindex="0" onclick="abrirVencimientoItem('{{ field }}')" title="Clic para gestionar fecha de vencimiento" style="font-size: 11px; background: #e0f2fe; color: #0369a1; padding: 3px 8px; border-radius: 5px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 3px; border: 1px solid #bae6fd; touch-action: manipulation; -webkit-tap-highlight-color: rgba(3,105,161,0.2);">📅 Vencimiento</span>
                             {% endif %}
                         </div>
                     </div>
@@ -1053,7 +1061,7 @@ function setFieldVencimiento(field, dateVal) {
 }
 
 function promptEditVenc(field, nombre, cantTotal) {
-    const row = document.querySelector(`.item-row-tr[data-field="${field}"]`);
+    const row = document.getElementById('vencimiento_' + field)?.closest('.item-row-tr') || document.querySelector(`.item-row-tr[data-field="${field}"]`);
     if (!cantTotal && row) {
         cantTotal = parseInt(row.getAttribute('data-cantidad'), 10) || 1;
     }
@@ -1772,7 +1780,7 @@ function handleRadioClick(radio) {
 }
 
 function abrirVencimientoItem(field) {
-    const row = document.querySelector(`.item-row-tr[data-field="${field}"]`);
+    const row = document.getElementById('vencimiento_' + field)?.closest('.item-row-tr') || document.querySelector(`.item-row-tr[data-field="${field}"]`);
     if (!row) return;
     const nombre = row.getAttribute('data-nombre');
     const cantReq = parseInt(row.getAttribute('data-cantidad'), 10) || 1;
@@ -1842,7 +1850,7 @@ function removerTrasladoUI(trId) {
         setTimeout(() => trCard.remove(), 300);
     }
     setTimeout(() => {
-        const selBot = document.querySelector('input[name="botiquin"]');
+        const selBot = document.getElementById('botiquin') || document.querySelector('select[name="botiquin"]') || document.querySelector('input[name="botiquin"]');
         updatePendingTrasladosVisibility(selBot ? selBot.value : '');
     }, 350);
 }
