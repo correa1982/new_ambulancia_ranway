@@ -3,7 +3,7 @@
 //  Versión: 1.0.9
 // ═══════════════════════════════════════════════════════════
 
-const CACHE_NAME = 'sga-v88';
+const CACHE_NAME = 'sga-v89';
 const OFFLINE_DB  = 'ambulacia-offline';
 const SW_FETCH_TIMEOUT = 30000;
 
@@ -36,6 +36,7 @@ const STATIC_ASSETS = [
   '/static/offline.html?v=3',
   '/static/pwa-offline.js?v=59',
   '/static/js/dictation.js',
+  '/static/js/sweetalert2.all.min.js',
   '/api/cie10_full',
   '/static/data/Departamentos_Municipios.json',
   '/static/data/barrios_medellin.json',
