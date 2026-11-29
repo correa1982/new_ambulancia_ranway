@@ -23,10 +23,13 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap"
         rel="stylesheet" crossorigin="anonymous">
     <script src="https://unpkg.com/@phosphor-icons/web" defer crossorigin="anonymous"></script>
-    <!-- SweetAlert2 -->
-    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"
-        integrity="sha384-nLoOnA/BDh8A/jxqtckg4DumuCGOBYUnNJLZdQz/zfYNp3wcjGSoWTAzgko06G/2"
-        crossorigin="anonymous"></script>
+    <!-- SweetAlert2 (Local primero con fallback a CDN sin SRI para evitar bloqueos por versión) -->
+    <script src="{{ url_for('static', filename='js/sweetalert2.all.min.js') }}"></script>
+    <script>
+        if (typeof Swal === 'undefined') {
+            document.write('<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"><\/script>');
+        }
+    </script>
     <style>
         /* Custom SweetAlert2 Styles for a Premium Look */
         .swal2-custom-popup {
