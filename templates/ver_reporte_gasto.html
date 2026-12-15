@@ -190,7 +190,7 @@
         </div>
         <div style="text-align:right;">
             <span style="background:rgba(255,255,255,0.2); padding:4px 10px; border-radius:6px; font-weight:700; font-size:12px;">
-                {{ record.tipo_origen }} – {{ record.identificador_display or record.identificador_origen }}
+                {{ 'Botiquín' if record.tipo_origen == 'BOTIQUIN' else record.tipo_origen }} – {{ record.identificador_display or record.identificador_origen }}
             </span>
         </div>
     </div>
@@ -211,9 +211,10 @@
                     {% elif record.tipo_origen == 'PASB' %}Puesto Asistencial Básico (PASB)
                     {% elif record.tipo_origen == 'TAM' %}Ambulancia Medicalizada (TAM)
                     {% elif record.tipo_origen == 'TAB' %}Ambulancia Básica (TAB)
+                    {% elif record.tipo_origen == 'BOTIQUIN' %}Botiquín
                     {% else %}{{ record.tipo_origen }}{% endif %}
                 </td>
-                <td class="lbl">Unidad / Móvil</td>
+                <td class="lbl">Unidad / Móvil / Botiquín</td>
                 <td class="val" style="font-size:13px; color:#1e40af;"><strong>{{ record.identificador_display or record.identificador_origen }}</strong></td>
             </tr>
             <tr>

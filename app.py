@@ -546,13 +546,14 @@ def format_habilitaciones(entries):
 
 @lru_cache(maxsize=1)
 def _load_config():
-    conn = get_db()
+    config = {}
     try:
+        conn = get_db()
         cursor = conn.execute("SELECT clave, valor FROM configuracion")
         config = {row["clave"]: row["valor"] for row in cursor.fetchall()}
+        conn.close()
     except Exception:
         config = {}
-    conn.close()
 
     if "nombre_institucion" not in config:
         config["nombre_institucion"] = "Servicio de Traslado Asistencial Médica"
