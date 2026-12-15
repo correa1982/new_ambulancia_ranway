@@ -406,12 +406,13 @@ legend {
                         <option value="PASB">🧰 Puesto Asistencial Básico (PASB)</option>
                         <option value="TAM">🚑 Ambulancia Medicalizada (TAM)</option>
                         <option value="TAB">🩺 Ambulancia Básica (TAB)</option>
+                        <option value="BOTIQUIN">🩹 Botiquín</option>
                     </select>
                 </div>
 
-                <div class="form-group">
-                    <label id="lbl_identificador_origen">Puesto / Móvil Específico <span class="req-star">*</span></label>
-                    <select name="identificador_origen" id="select_identificador_origen" class="form-control-custom" required onchange="onIdentificadorChange()">
+                <div class="form-group" id="group_identificador_origen">
+                    <label id="lbl_identificador_origen">Puesto / Móvil / Botiquín Específico <span class="req-star">*</span></label>
+                    <select name="identificador_origen" id="select_identificador_origen" class="form-control-custom" required disabled onchange="onIdentificadorChange()">
                         <option value="">— Primero seleccione el tipo de origen —</option>
                     </select>
                 </div>
@@ -441,11 +442,11 @@ legend {
             <table class="items-table-desktop" id="tabla-articulos-desktop">
                 <thead>
                     <tr>
-                        <th style="width: 22%;">Categoría <span class="req-star">*</span></th>
-                        <th style="width: 36%;">Artículo Disponible <span class="req-star">*</span></th>
-                        <th style="width: 12%; text-align:center;">Existencia Disp.</th>
-                        <th style="width: 14%;">Cant. Gastada <span class="req-star">*</span></th>
-                        <th style="width: 12%;">Detalle / Obs.</th>
+                        <th style="width: 19%;">Categoría <span class="req-star">*</span></th>
+                        <th style="width: 31%;">Artículo Disponible <span class="req-star">*</span></th>
+                        <th style="width: 10%; text-align:center;">Existencia Disp.</th>
+                        <th style="width: 12%;">Cant. Gastada <span class="req-star">*</span></th>
+                        <th style="width: 24%;">Detalle</th>
                         <th style="width: 40px; text-align:center;"></th>
                     </tr>
                 </thead>
@@ -494,11 +495,36 @@ const BORRADOR_SERVER = {{ (borrador if borrador else None)|tojson }};
 
 // Datos de unidades inyectados desde el servidor
 const UNIDADES_DATA = {
-    "PASB": {{ pasb_ops|tojson }},
-    "PASM": {{ pasm_ops|tojson }},
-    "TAM": {{ tam_ops|tojson }},
-    "TAB": {{ tab_ops|tojson }}
+    "PASB": {{ pasb_ops|default([])|tojson }},
+    "PASM": {{ pasm_ops|default([])|tojson }},
+    "TAM": {{ tam_ops|default([])|tojson }},
+    "TAB": {{ tab_ops|default([])|tojson }},
+    "BOTIQUIN": {{ botiquin_ops|default([])|tojson }}
 };
+
+const DETALLE_GASTO_OPCIONES = [
+    "Gasto en paciente",
+    "Avería (daño no intencional)",
+    "Vencimiento"
+];
+
+function buildDetalleOptionsHtml(selectedObs = '') {
+    const sel = (selectedObs || '').trim();
+    let html = '<option value="">— Seleccione detalle —</option>';
+    let matched = false;
+    DETALLE_GASTO_OPCIONES.forEach(op => {
+        const isSel = sel && (
+            sel.toLowerCase() === op.toLowerCase() ||
+            (sel.toLowerCase().startsWith('averia') && op.toLowerCase().startsWith('avería'))
+        );
+        if (isSel) matched = true;
+        html += `<option value="${escapeHtml(op)}" ${isSel ? 'selected' : ''}>${escapeHtml(op)}</option>`;
+    });
+    if (sel && !matched) {
+        html += `<option value="${escapeHtml(sel)}" selected>${escapeHtml(sel)}</option>`;
+    }
+    return html;
+}
 
 // Almacén en memoria de los artículos con existencia > 0 para la unidad seleccionada
 let articulosDisponibles = [];
@@ -526,18 +552,28 @@ function onTipoOrigenChange(clearChildren = true) {
     }
 
     if (!tipo) {
+        selectIdent.disabled = true;
+        lblIdent.innerHTML = 'Puesto / Móvil / Botiquín Específico <span class="req-star">*</span>';
         selectIdent.innerHTML = '<option value="">— Primero seleccione el tipo de origen —</option>';
         return;
     }
+
+    selectIdent.disabled = false;
 
     if (tipo === 'PASB') lblIdent.innerHTML = 'Número del PASB <span class="req-star">*</span>';
     else if (tipo === 'PASM') lblIdent.innerHTML = 'Número del PASM <span class="req-star">*</span>';
     else if (tipo === 'TAM') lblIdent.innerHTML = 'Número de Móvil TAM <span class="req-star">*</span>';
     else if (tipo === 'TAB') lblIdent.innerHTML = 'Número de Móvil TAB <span class="req-star">*</span>';
+    else if (tipo === 'BOTIQUIN') {
+        lblIdent.innerHTML = 'Número del Botiquín <span class="req-star">*</span>';
+        selectIdent.innerHTML = '<option value="">— Seleccione botiquín —</option>';
+    }
 
     const opciones = UNIDADES_DATA[tipo] || [];
     if (opciones.length === 0) {
-        selectIdent.innerHTML = '<option value="">— No hay unidades registradas —</option>';
+        selectIdent.innerHTML = tipo === 'BOTIQUIN'
+            ? '<option value="">— No hay botiquines creados —</option>'
+            : '<option value="">— No hay unidades registradas —</option>';
     } else {
         opciones.forEach(op => {
             const optEl = document.createElement('option');
@@ -984,7 +1020,9 @@ function agregarFilaArticuloConValores(itemData = null) {
             <input type="number" name="item_cantidad[]" id="cant_${rowId}" class="form-control-custom input-cant-gasto" min="1" required placeholder="0" value="${escapeHtml(selCant)}" oninput="validarCantidadMax('${rowId}', this)">
         </td>
         <td>
-            <input type="text" name="item_observacion[]" id="obs_${rowId}" class="form-control-custom" placeholder="Opcional..." value="${escapeHtml(selObs)}" oninput="syncDesktopToMobileObs('${rowId}', this)">
+            <select name="item_observacion[]" id="obs_${rowId}" class="form-control-custom select-obs-gasto" onchange="syncDesktopToMobileObs('${rowId}', this)">
+                ${buildDetalleOptionsHtml(selObs)}
+            </select>
         </td>
         <td style="text-align:center;">
             <button type="button" class="btn-remove-row" onclick="eliminarFilaArticulo('${rowId}')" title="Quitar">✕</button>
@@ -1036,8 +1074,10 @@ function agregarFilaArticuloConValores(itemData = null) {
             <input type="number" min="1" id="mob_cant_${rowId}" class="form-control-custom mob-input-cant" placeholder="0" value="${escapeHtml(selCant)}" oninput="syncMobileToDesktopCant('${rowId}', this)">
         </div>
         <div class="form-group">
-            <label>Detalle / Observación</label>
-            <input type="text" id="mob_obs_${rowId}" class="form-control-custom mob-input-obs" placeholder="Opcional..." value="${escapeHtml(selObs)}" oninput="syncMobileToDesktopObs('${rowId}', this)">
+            <label>Detalle</label>
+            <select id="mob_obs_${rowId}" class="form-control-custom mob-input-obs" onchange="syncMobileToDesktopObs('${rowId}', this)">
+                ${buildDetalleOptionsHtml(selObs)}
+            </select>
         </div>
     `;
     document.getElementById('container-articulos-mobile').appendChild(card);
@@ -1118,7 +1158,7 @@ function recopilarDatosFormulario() {
         const idnt = tr.querySelector('input[name="item_identificador[]"]')?.value || '';
         const cat = tr.querySelector('input[name="item_categoria[]"]')?.value || '';
         const cant = parseInt(tr.querySelector('.input-cant-gasto')?.value || '0', 10) || 0;
-        const o = tr.querySelector('input[name="item_observacion[]"]')?.value || '';
+        const o = tr.querySelector('[name="item_observacion[]"]')?.value || '';
         if (nom) {
             articulos.push({ nombre: nom, identificador: idnt, categoria: cat, cantidad: cant, observacion: o });
         }

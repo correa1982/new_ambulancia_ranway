@@ -499,8 +499,17 @@ setTimeout(function() {
                 <span class="filter-pill" data-filter="inactivos" onclick="filtrarUsuarios('inactivos', this)">🔴 Inactivos</span>
                 <span class="filter-pill" data-filter="admin" onclick="filtrarUsuarios('admin', this)">Admin</span>
             </div>
+            <div class="usuarios-page-size-wrap">
+                <label for="usuarios-page-size" style="margin: 0; font-size: 12px; font-weight: 600; color: #475569; white-space: nowrap;">Mostrar:</label>
+                <select id="usuarios-page-size" class="usuarios-page-size-select" onchange="cambiarTamanoPaginaUsuarios(this.value)">
+                    <option value="10">10</option>
+                    <option value="25">25</option>
+                    <option value="50">50</option>
+                    <option value="todos">Todos</option>
+                </select>
+            </div>
         </div>
-        <div style="overflow-x:auto;">
+        <div class="usuarios-table-scroll" id="usuarios-table-scroll">
             <table id="tabla-usuarios">
                 <thead>
                     <tr>
@@ -603,6 +612,12 @@ setTimeout(function() {
                     </td>
                 </tr>
                 {% endfor %}
+                <tr id="no-users-match-row" style="display: none;">
+                    <td colspan="10" style="text-align: center; padding: 32px 16px; color: #64748b;">
+                        <div style="font-size: 28px; margin-bottom: 6px; opacity: 0.6;">🔎</div>
+                        <div style="font-weight: 600; font-size: 14px;">No se encontraron usuarios que coincidan con el filtro o búsqueda</div>
+                    </td>
+                </tr>
                 </tbody>
             </table>
             {% if not usuarios %}
@@ -613,23 +628,135 @@ setTimeout(function() {
             </div>
             {% endif %}
         </div>
+        {% if usuarios %}
+        <div id="usuarios-pagination-bar" class="usuarios-pagination-bar">
+            <div id="usuarios-pagination-info" class="usuarios-pagination-info"></div>
+            <div id="usuarios-pagination-controls" class="usuarios-pagination-controls"></div>
+        </div>
+        {% endif %}
     </div>
 <script>
 (function() {
     var searchInput = document.getElementById('search-usuario');
-    var rows = document.querySelectorAll('#tabla-usuarios tbody .user-row');
+    var pageSizeSelect = document.getElementById('usuarios-page-size');
+    var tableScroll = document.getElementById('usuarios-table-scroll');
+    var infoEl = document.getElementById('usuarios-pagination-info');
+    var controlsEl = document.getElementById('usuarios-pagination-controls');
+    var noMatchRow = document.getElementById('no-users-match-row');
+    var rows = Array.prototype.slice.call(document.querySelectorAll('#tabla-usuarios tbody .user-row'));
     if (!searchInput || !rows.length) return;
+
     var filterActual = 'todos';
+    var paginaActual = 1;
+    var tamanoPagina = 10;
+
+    try {
+        var savedSize = localStorage.getItem('usuarios_page_size');
+        if (savedSize === '10' || savedSize === '25' || savedSize === '50' || savedSize === 'todos') {
+            tamanoPagina = savedSize === 'todos' ? 'todos' : parseInt(savedSize, 10);
+            if (pageSizeSelect) pageSizeSelect.value = savedSize;
+        }
+    } catch (e) {}
 
     window.filtrarUsuarios = function(filtro, el) {
         filterActual = filtro;
+        paginaActual = 1;
         document.querySelectorAll('.filter-pill').forEach(function(p) { p.classList.remove('active'); });
         if (el) el.classList.add('active');
-        aplicarFiltros();
+        renderizarTablaUsuarios();
     };
 
-    function aplicarFiltros() {
+    window.cambiarTamanoPaginaUsuarios = function(valor) {
+        tamanoPagina = (valor === 'todos') ? 'todos' : (parseInt(valor, 10) || 10);
+        paginaActual = 1;
+        try { localStorage.setItem('usuarios_page_size', String(valor)); } catch (e) {}
+        renderizarTablaUsuarios();
+        if (tableScroll) tableScroll.scrollTop = 0;
+    };
+
+    window.irAPaginaUsuarios = function(pagina) {
+        paginaActual = pagina;
+        renderizarTablaUsuarios();
+        if (tableScroll) tableScroll.scrollTop = 0;
+    };
+
+    function crearBotonPagina(label, page, disabled, active, title) {
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'pag-btn' + (active ? ' active' : '');
+        btn.textContent = label;
+        if (title) btn.title = title;
+        btn.disabled = !!disabled;
+        if (!disabled && !active) {
+            btn.addEventListener('click', function() { window.irAPaginaUsuarios(page); });
+        }
+        return btn;
+    }
+
+    function renderizarControlesPaginacion(totalCoinciden, totalPaginas) {
+        if (!controlsEl || !infoEl) return;
+        controlsEl.innerHTML = '';
+
+        if (totalCoinciden === 0) {
+            infoEl.innerHTML = 'Mostrando <strong>0</strong> de <strong>0</strong> usuario(s)';
+            return;
+        }
+
+        var porPagina = tamanoPagina === 'todos' ? totalCoinciden : tamanoPagina;
+        var inicio = (paginaActual - 1) * porPagina + 1;
+        var fin = Math.min(paginaActual * porPagina, totalCoinciden);
+        var filtroExtra = (totalCoinciden < rows.length)
+            ? ' <span style="color:#64748b;">(filtrados de ' + rows.length + ')</span>'
+            : '';
+
+        infoEl.innerHTML = 'Mostrando <strong>' + inicio + '–' + fin + '</strong> de <strong>' + totalCoinciden + '</strong> usuario(s)' + filtroExtra;
+
+        if (tamanoPagina === 'todos' || totalPaginas <= 1) {
+            return;
+        }
+
+        controlsEl.appendChild(crearBotonPagina('«', 1, paginaActual <= 1, false, 'Primera página'));
+        controlsEl.appendChild(crearBotonPagina('‹ Anterior', paginaActual - 1, paginaActual <= 1, false, 'Página anterior'));
+
+        var startPage = Math.max(1, paginaActual - 2);
+        var endPage = Math.min(totalPaginas, paginaActual + 2);
+        if (endPage - startPage < 4) {
+            if (startPage === 1) endPage = Math.min(totalPaginas, startPage + 4);
+            else if (endPage === totalPaginas) startPage = Math.max(1, endPage - 4);
+        }
+
+        if (startPage > 1) {
+            controlsEl.appendChild(crearBotonPagina('1', 1, false, paginaActual === 1));
+            if (startPage > 2) {
+                var ell1 = document.createElement('span');
+                ell1.className = 'pag-ellipsis';
+                ell1.textContent = '…';
+                controlsEl.appendChild(ell1);
+            }
+        }
+
+        for (var p = startPage; p <= endPage; p++) {
+            controlsEl.appendChild(crearBotonPagina(String(p), p, false, p === paginaActual));
+        }
+
+        if (endPage < totalPaginas) {
+            if (endPage < totalPaginas - 1) {
+                var ell2 = document.createElement('span');
+                ell2.className = 'pag-ellipsis';
+                ell2.textContent = '…';
+                controlsEl.appendChild(ell2);
+            }
+            controlsEl.appendChild(crearBotonPagina(String(totalPaginas), totalPaginas, false, paginaActual === totalPaginas));
+        }
+
+        controlsEl.appendChild(crearBotonPagina('Siguiente ›', paginaActual + 1, paginaActual >= totalPaginas, false, 'Página siguiente'));
+        controlsEl.appendChild(crearBotonPagina('»', totalPaginas, paginaActual >= totalPaginas, false, 'Última página'));
+    }
+
+    function renderizarTablaUsuarios() {
         var q = searchInput.value.toLowerCase().trim();
+        var matchingRows = [];
+
         rows.forEach(function(row) {
             var nombre = row.getAttribute('data-nombre') || '';
             var id = row.getAttribute('data-identificacion') || '';
@@ -644,11 +771,39 @@ setTimeout(function() {
             else if (filterActual === 'inactivos') matchFiltro = activo === '0';
             else if (filterActual === 'admin') matchFiltro = rol === 'admin';
 
-            row.style.display = (matchBusqueda && matchFiltro) ? '' : 'none';
+            if (matchBusqueda && matchFiltro) {
+                matchingRows.push(row);
+            } else {
+                row.style.display = 'none';
+            }
         });
+
+        var totalCoinciden = matchingRows.length;
+        var porPagina = tamanoPagina === 'todos' ? Math.max(1, totalCoinciden) : tamanoPagina;
+        var totalPaginas = Math.max(1, Math.ceil(totalCoinciden / porPagina));
+        if (paginaActual > totalPaginas) paginaActual = totalPaginas;
+        if (paginaActual < 1) paginaActual = 1;
+
+        var startIdx = (paginaActual - 1) * porPagina;
+        var endIdx = tamanoPagina === 'todos' ? totalCoinciden : startIdx + porPagina;
+
+        matchingRows.forEach(function(row, idx) {
+            row.style.display = (idx >= startIdx && idx < endIdx) ? '' : 'none';
+        });
+
+        if (noMatchRow) {
+            noMatchRow.style.display = totalCoinciden === 0 ? '' : 'none';
+        }
+
+        renderizarControlesPaginacion(totalCoinciden, totalPaginas);
     }
 
-    searchInput.addEventListener('input', aplicarFiltros);
+    searchInput.addEventListener('input', function() {
+        paginaActual = 1;
+        renderizarTablaUsuarios();
+    });
+
+    renderizarTablaUsuarios();
 })();
 
 function confirmarResetClave(url, nombre, identificacion) {
@@ -747,11 +902,67 @@ function confirmarToggleUsuario(url, nombre, activo) {
 }
 .filter-pill:hover { border-color: #94a3b8; background: #f8fafc; }
 .filter-pill.active { border-color: #3b82f6; background: #eff6ff; color: #1d4ed8; }
+.usuarios-page-size-wrap {
+    display: inline-flex; align-items: center; gap: 8px;
+    background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px;
+    padding: 4px 10px;
+}
+.usuarios-page-size-select {
+    width: auto !important; min-width: 78px; margin-top: 0 !important;
+    padding: 4px 8px !important; font-size: 13px !important; font-weight: 600;
+    border-radius: 6px !important; border: 1px solid #cbd5e1 !important;
+    background: #fff; color: #1e293b; cursor: pointer;
+}
+.usuarios-table-scroll {
+    width: 100%;
+    max-height: 65vh;
+    overflow-x: auto;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    background: #fff;
+    scrollbar-gutter: stable;
+}
+.usuarios-table-scroll::-webkit-scrollbar { width: 9px; height: 9px; }
+.usuarios-table-scroll::-webkit-scrollbar-track { background: #f1f5f9; border-radius: 6px; }
+.usuarios-table-scroll::-webkit-scrollbar-thumb { background: #94a3b8; border-radius: 6px; border: 2px solid #f1f5f9; }
+.usuarios-table-scroll::-webkit-scrollbar-thumb:hover { background: #64748b; }
+#tabla-usuarios { margin: 0; width: 100%; }
+#tabla-usuarios thead th {
+    position: sticky; top: 0; z-index: 3;
+    box-shadow: inset 0 -2px 0 #bfdbfe;
+}
+.usuarios-pagination-bar {
+    display: flex; align-items: center; justify-content: space-between;
+    flex-wrap: wrap; gap: 12px; margin-top: 14px;
+    padding: 10px 14px; background: #f8fafc;
+    border: 1px solid #e2e8f0; border-radius: 10px;
+}
+.usuarios-pagination-info { font-size: 13px; color: #475569; }
+.usuarios-pagination-controls { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+.pag-btn {
+    display: inline-flex; align-items: center; justify-content: center;
+    min-width: 34px; height: 32px; padding: 0 10px;
+    border-radius: 7px; border: 1px solid #cbd5e1;
+    background: #fff; color: #334155; font-size: 12.5px; font-weight: 600;
+    cursor: pointer; transition: all 0.15s ease;
+}
+.pag-btn:hover:not(:disabled):not(.active) {
+    background: #eff6ff; border-color: #93c5fd; color: #1d4ed8;
+}
+.pag-btn.active {
+    background: #2563eb; border-color: #2563eb; color: #fff;
+    box-shadow: 0 2px 6px rgba(37, 99, 235, 0.25);
+}
+.pag-btn:disabled {
+    opacity: 0.45; cursor: not-allowed; background: #f1f5f9;
+}
+.pag-ellipsis { padding: 0 4px; color: #94a3b8; font-weight: 700; font-size: 13px; }
 .user-row { transition: background 0.12s; }
 .user-row:hover td { background: #f8faff !important; }
 .user-row.inactivo td { background: #fef2f2; }
 .user-row.inactivo:hover td { background: #fef2f2 !important; }
-#tabla-usuarios thead { position: sticky; top: 0; z-index: 1; }
 .acciones-usuario { display: flex; gap: 4px; flex-wrap: wrap; }
 .btn-accion {
     display: inline-flex; align-items: center; gap: 4px;
@@ -830,8 +1041,8 @@ function confirmarToggleUsuario(url, nombre, activo) {
 }
 .accordion-arrow { font-size: 12px; color: #94a3b8; transition: transform 0.25s ease; flex-shrink: 0; }
 .accordion-item.active .accordion-arrow { transform: rotate(180deg); color: #3b82f6; }
-.accordion-body { overflow: hidden; max-height: 0; transition: max-height 0.35s ease, padding 0.35s ease; padding: 0 22px; }
-.accordion-item.active .accordion-body { max-height: 8000px; padding: 20px 22px; }
+.accordion-body { display: none; overflow: visible; padding: 0 22px; }
+.accordion-item.active .accordion-body { display: block; overflow: visible; padding: 20px 22px; }
 @media (max-width: 700px) { .accordion-body { padding: 0 14px; } .accordion-item.active .accordion-body { padding: 14px; } }
 </style>
 
