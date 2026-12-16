@@ -199,6 +199,7 @@ def register_routes(app):
         # GET: opciones iniciales de unidades para cada tipo
         pasb_ops = get_pas_opciones(conn, "pasb")
         pasm_ops = get_pas_opciones(conn, "pasm")
+        botiquin_ops = get_pas_opciones(conn, "avanzada")
 
         # Vehículos TAM y TAB: mostrar Número de Móvil (ej: MOVIL 1) en vez de placa, pero guardar/ligar a placa
         def _get_vehiculos_gasto(tipo_filtro):
@@ -261,6 +262,7 @@ def register_routes(app):
             pasm_ops=pasm_ops,
             tam_ops=tam_ops,
             tab_ops=tab_ops,
+            botiquin_ops=botiquin_ops,
             borrador=borrador,
             usuario=session["usuario"]
         )
@@ -363,7 +365,8 @@ def register_routes(app):
             "pasb": ("checklist_pasb", "pasb_numero"),
             "pasm": ("checklist_pasm", "pasm_numero"),
             "tam":  ("checklist_tam",  "placa"),
-            "tab":  ("checklist_tab",  "placa")
+            "tab":  ("checklist_tab",  "placa"),
+            "botiquin": ("checklist_avanzada", "botiquin")
         }
 
         if tipo not in tablas_map:
@@ -383,21 +386,22 @@ def register_routes(app):
 
             # Buscar el checklist más reciente finalizado (o más reciente almacenado)
             row = conn.execute(
-                f"SELECT datos_json FROM {tabla} WHERE {col_id} = ? AND finalizado = 1 AND datos_json IS NOT NULL AND datos_json != '' ORDER BY id DESC LIMIT 1",
+                f"SELECT datos_json FROM {tabla} WHERE UPPER(TRIM({col_id})) = UPPER(TRIM(?)) AND finalizado = 1 AND datos_json IS NOT NULL AND datos_json != '' ORDER BY id DESC LIMIT 1",
                 (placa_buscar,)
             ).fetchone()
             if not row:
                 row = conn.execute(
-                    f"SELECT datos_json FROM {tabla} WHERE {col_id} = ? AND datos_json IS NOT NULL AND datos_json != '' ORDER BY id DESC LIMIT 1",
+                    f"SELECT datos_json FROM {tabla} WHERE UPPER(TRIM({col_id})) = UPPER(TRIM(?)) AND datos_json IS NOT NULL AND datos_json != '' ORDER BY id DESC LIMIT 1",
                     (placa_buscar,)
                 ).fetchone()
 
             conn.close()
 
             if not row or not row["datos_json"]:
+                etiqueta_origen = f"'{ident}'" if tipo == "botiquin" else f"{tipo.upper()} '{ident}'"
                 return jsonify({
                     "status": "not_found",
-                    "message": f"No se encontraron checklists registrados para {tipo.upper()} '{ident}'.",
+                    "message": f"No se encontraron checklists registrados para {etiqueta_origen}.",
                     "articulos": []
                 })
 
